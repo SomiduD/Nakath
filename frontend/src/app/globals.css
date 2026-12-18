@@ -1,0 +1,50 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--font-noto-sans-sinhala), "Noto Sans Sinhala", sans-serif;
+}
+
+:root {
+  --background: #fbf8f1;
+  --foreground: #261911;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-noto-sans-sinhala), "Noto Sans Sinhala", sans-serif;
+}
+
+/* Publication-grade A4 Sinhala PDF / Print styling */
+@page {
+  size: A4 portrait;
+  margin: 12mm;
+}
+
+@media print {
+  body {
+    background: #ffffff !important;
+    color: #1c1917 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-avoid-break {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .print-break-before {
+    break-before: page;
+    page-break-before: always;
+  }
+
+  .print-flat {
+    box-shadow: none !important;
+    border-color: #d6c5a3 !important;
+  }
+}
