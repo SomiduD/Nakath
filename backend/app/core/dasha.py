@@ -16,6 +16,7 @@ from app.models.dasha import (
     DashaRequest,
     DashaResponse,
     MahaDashaItem,
+    ManualDashaRequest,
     PratyantardashaItem,
 )
 from app.models.horoscope import HoroscopeRequest
@@ -232,6 +233,179 @@ def calculate_vimshottari_dasha(req: DashaRequest) -> DashaResponse:
         janma_nakshatra_id=moon.nakshatra_id,
         janma_nakshatra_si=moon.nakshatra_si,
         janma_nakshatra_pada=moon.nakshatra_pada,
+        moon_longitude=moon_lon,
+        balance_at_birth=balance_obj,
+        current_dasha=current_summary,
+        maha_dashas=maha_list,
+    )
+
+
+def nakshatra_pada_to_moon_rashi(nakshatra_id: int, pada: int) -> int:
+    """Exact 1-to-1 mapping of (Nakshatra 1..27, Pada 1..4) -> Moon Rashi (1..12)."""
+    global_pada = (nakshatra_id - 1) * 4 + (pada - 1)  # 0..107
+    return (global_pada // 9) + 1
+
+
+def calculate_dasha_from_balance(req: ManualDashaRequest) -> DashaResponse:
+    """
+    Calculate complete 120-year Vimshottari Maha, Antar & Pratyantardasha
+    directly from Birth Date + Janma Nakshatra/Pada + Balance of Dasha at Birth (ගර්භ ශේෂය),
+    without requiring exact birth time.
+    """
+    nak_idx = req.nakshatra_id - 1
+    nak_meta = NAKSHATRAS[nak_idx]
+    start_lord = nak_meta["lord"]
+    start_maha_years = VIMSHOTTARI_YEARS[start_lord]
+
+    balance_years_float = (
+        req.balance_years
+        + (req.balance_months / 12.0)
+        + (req.balance_days / DAYS_PER_YEAR)
+    )
+    if balance_years_float > start_maha_years + 0.01:
+        raise ValueError(
+            f"{nak_meta['si']} නැකතේ අධිපති {PLANETS[start_lord]['si']} මහා දශාවේ උපරිම කාලය "
+            f"වර්ෂ {start_maha_years} කි. කරුණාකර නිවැරදි දශා ශේෂය ඇතුළත් කරන්න."
+        )
+
+    remaining_frac = max(0.0, min(1.0, balance_years_float / start_maha_years))
+    elapsed_frac = 1.0 - remaining_frac
+    moon_lon = round((nak_idx + elapsed_frac) * NAKSHATRA_SPAN, 6)
+
+    balance_obj = DashaBalance(
+        lord_key=start_lord,
+        lord_en=PLANETS[start_lord]["en"],
+        lord_si=PLANETS[start_lord]["si"],
+        years=req.balance_years,
+        months=req.balance_months,
+        days=req.balance_days,
+        total_years=round(balance_years_float, 6),
+        formatted_si=(
+            f"{PLANETS[start_lord]['si']} මහා දශාවෙන් වර්ෂ {req.balance_years}, "
+            f"මාස {req.balance_months}, දින {req.balance_days}"
+        ),
+    )
+
+    birth_dt = datetime(req.year, req.month, req.day, 12, 0, 0)
+    if req.reference_date:
+        ref_dt = datetime.strptime(req.reference_date, "%Y-%m-%d").replace(hour=12)
+    else:
+        ref_dt = datetime.now()
+    ref_date_str = ref_dt.strftime("%Y-%m-%d")
+
+    elapsed_days = elapsed_frac * start_maha_years * DAYS_PER_YEAR
+    cursor_dt = birth_dt - timedelta(days=elapsed_days)
+
+    maha_list: List[MahaDashaItem] = []
+    current_summary: Optional[CurrentDashaSummary] = None
+
+    for m_idx, m_lord in enumerate(_cycle_from(start_lord)):
+        m_years = VIMSHOTTARI_YEARS[m_lord]
+        m_days = m_years * DAYS_PER_YEAR
+        m_start_raw = cursor_dt
+        m_end_raw = cursor_dt + timedelta(days=m_days)
+        is_birth_dasha = m_idx == 0
+
+        m_start_eff = max(m_start_raw, birth_dt)
+        m_is_current = m_start_eff <= ref_dt < m_end_raw
+
+        antardashas: List[AntardashaItem] = []
+        a_cursor = m_start_raw
+
+        for a_lord in _cycle_from(m_lord):
+            a_years = (m_years * VIMSHOTTARI_YEARS[a_lord]) / 120.0
+            a_days = a_years * DAYS_PER_YEAR
+            a_start_raw = a_cursor
+            a_end_raw = a_cursor + timedelta(days=a_days)
+
+            if a_end_raw > birth_dt:
+                a_start_eff = max(a_start_raw, birth_dt)
+                a_is_current = a_start_eff <= ref_dt < a_end_raw
+
+                pratyantars: List[PratyantardashaItem] = []
+                p_cursor = a_start_raw
+
+                for p_lord in _cycle_from(a_lord):
+                    p_years = (
+                        m_years
+                        * VIMSHOTTARI_YEARS[a_lord]
+                        * VIMSHOTTARI_YEARS[p_lord]
+                    ) / 14400.0
+                    p_days = p_years * DAYS_PER_YEAR
+                    p_start_raw = p_cursor
+                    p_end_raw = p_cursor + timedelta(days=p_days)
+
+                    if p_end_raw > birth_dt:
+                        p_start_eff = max(p_start_raw, birth_dt)
+                        p_is_current = p_start_eff <= ref_dt < p_end_raw
+
+                        pratyantars.append(
+                            PratyantardashaItem(
+                                lord_key=p_lord,
+                                lord_en=PLANETS[p_lord]["en"],
+                                lord_si=PLANETS[p_lord]["si"],
+                                start_date=p_start_eff.strftime("%Y-%m-%d"),
+                                end_date=p_end_raw.strftime("%Y-%m-%d"),
+                                duration_days=round(
+                                    (p_end_raw - p_start_eff).total_seconds() / 86400.0,
+                                    1,
+                                ),
+                                is_current=p_is_current,
+                            )
+                        )
+
+                        if p_is_current:
+                            current_summary = CurrentDashaSummary(
+                                reference_date=ref_date_str,
+                                maha_lord_si=PLANETS[m_lord]["si"],
+                                maha_period=f"{m_start_eff.strftime('%Y-%m-%d')} – {m_end_raw.strftime('%Y-%m-%d')}",
+                                antar_lord_si=PLANETS[a_lord]["si"],
+                                antar_period=f"{a_start_eff.strftime('%Y-%m-%d')} – {a_end_raw.strftime('%Y-%m-%d')}",
+                                pratyantar_lord_si=PLANETS[p_lord]["si"],
+                                pratyantar_period=f"{p_start_eff.strftime('%Y-%m-%d')} – {p_end_raw.strftime('%Y-%m-%d')}",
+                            )
+
+                    p_cursor = p_end_raw
+
+                antardashas.append(
+                    AntardashaItem(
+                        lord_key=a_lord,
+                        lord_en=PLANETS[a_lord]["en"],
+                        lord_si=PLANETS[a_lord]["si"],
+                        start_date=a_start_eff.strftime("%Y-%m-%d"),
+                        end_date=a_end_raw.strftime("%Y-%m-%d"),
+                        duration_days=round(
+                            (a_end_raw - a_start_eff).total_seconds() / 86400.0, 1
+                        ),
+                        is_current=a_is_current,
+                        pratyantardashas=pratyantars,
+                    )
+                )
+
+            a_cursor = a_end_raw
+
+        maha_list.append(
+            MahaDashaItem(
+                lord_key=m_lord,
+                lord_en=PLANETS[m_lord]["en"],
+                lord_si=PLANETS[m_lord]["si"],
+                years=m_years,
+                start_date=m_start_eff.strftime("%Y-%m-%d"),
+                end_date=m_end_raw.strftime("%Y-%m-%d"),
+                is_birth_dasha=is_birth_dasha,
+                is_current=m_is_current,
+                antardashas=antardashas,
+            )
+        )
+
+        cursor_dt = m_end_raw
+
+    return DashaResponse(
+        name=req.name,
+        birth_date_str=birth_dt.strftime("%Y-%m-%d"),
+        janma_nakshatra_id=req.nakshatra_id,
+        janma_nakshatra_si=nak_meta["si"],
+        janma_nakshatra_pada=req.nakshatra_pada,
         moon_longitude=moon_lon,
         balance_at_birth=balance_obj,
         current_dasha=current_summary,

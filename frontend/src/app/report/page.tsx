@@ -6,16 +6,21 @@ import BirthForm from "@/components/BirthForm";
 import KendaraChart from "@/components/KendaraChart";
 import Navbar from "@/components/Navbar";
 import PlanetaryTable from "@/components/PlanetaryTable";
+import SimplePredictionsPanel from "@/components/SimplePredictionsPanel";
 import {
   fetchFullHoroscopeReport,
+  fetchPredictionSummary,
   type FullHoroscopeReportResponse,
 } from "@/lib/api";
 import type { HoroscopeRequest } from "@/types/astrology";
+import type { PredictionSummaryResponse } from "@/types/predictions";
 
 export default function HoroscopeReportPage() {
   const [report, setReport] = useState<FullHoroscopeReportResponse | null>(
     null
   );
+  const [prediction, setPrediction] =
+    useState<PredictionSummaryResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -23,8 +28,23 @@ export default function HoroscopeReportPage() {
     setLoading(true);
     setError(null);
     try {
-      const data = await fetchFullHoroscopeReport(req);
+      const [data, pred] = await Promise.all([
+        fetchFullHoroscopeReport(req),
+        fetchPredictionSummary({
+          name: req.name,
+          year: req.year,
+          month: req.month,
+          day: req.day,
+          hour: req.hour,
+          minute: req.minute,
+          second: req.second,
+          city_id: req.city_id,
+          latitude: req.latitude,
+          longitude: req.longitude,
+        }),
+      ]);
       setReport(data);
+      setPrediction(pred);
     } catch (err) {
       setError(
         err instanceof Error
@@ -256,6 +276,16 @@ export default function HoroscopeReportPage() {
                 </div>
               </section>
             </div>
+
+            {/* Page 3: Appended Simple Sinhala Life Predictions, Apala & Remedies Summary */}
+            {prediction && (
+              <div className="print-break-before pt-2">
+                <SimplePredictionsPanel
+                  summary={prediction}
+                  showPdfButton={false}
+                />
+              </div>
+            )}
 
             <footer className="text-center text-[11px] text-stone-500 border-t border-amber-100 pt-3 flex items-center justify-between">
               <span>ලංකා නැකැත් සහ කේන්දර — Swiss Ephemeris (Lahiri Sidereal)</span>

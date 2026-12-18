@@ -10,18 +10,60 @@ import {
   Sparkles,
 } from "lucide-react";
 import BirthForm from "@/components/BirthForm";
+import ManualKendaraForm from "@/components/ManualKendaraForm";
 import Navbar from "@/components/Navbar";
-import { fetchDasha } from "@/lib/api";
+import {
+  fetchDasha,
+  fetchManualDasha,
+  type ManualKendaraInput,
+} from "@/lib/api";
 import type { HoroscopeRequest } from "@/types/astrology";
 import type { DashaResponse } from "@/types/dasha";
 
 export default function DashaPage() {
+  const [inputMode, setInputMode] = useState<"birth_time" | "manual_kendara">(
+    "birth_time"
+  );
   const [dasha, setDasha] = useState<DashaResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const [openMahaIdx, setOpenMahaIdx] = useState<number | null>(null);
   const [openAntarKey, setOpenAntarKey] = useState<string | null>(null);
+
+  const applyDashaResponse = (data: DashaResponse) => {
+    setDasha(data);
+    const curMahaIdx = data.maha_dashas.findIndex((m) => m.is_current);
+    if (curMahaIdx !== -1) {
+      setOpenMahaIdx(curMahaIdx);
+      const curAntarIdx = data.maha_dashas[curMahaIdx].antardashas.findIndex(
+        (a) => a.is_current
+      );
+      if (curAntarIdx !== -1) {
+        setOpenAntarKey(`${curMahaIdx}-${curAntarIdx}`);
+      }
+    } else {
+      setOpenMahaIdx(0);
+      setOpenAntarKey("0-0");
+    }
+  };
+
+  const handleManualCalculate = async (req: ManualKendaraInput) => {
+    setLoading(true);
+    setError(null);
+    try {
+      const data = await fetchManualDasha(req);
+      applyDashaResponse(data);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "දශා ශේෂය අනුව විංශෝත්තරී දශා ගණනය කිරීමේදී දෝෂයක් ඇතිවිය."
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const handleCalculate = async (req: HoroscopeRequest) => {
     setLoading(true);
@@ -82,7 +124,43 @@ export default function DashaPage() {
       <Navbar />
 
       <main className="max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6 flex-1">
-        <BirthForm onSubmit={handleCalculate} loading={loading} />
+        <div className="space-y-3">
+          <div className="inline-flex flex-wrap rounded-xl bg-amber-100/70 p-1 border border-amber-200/80 text-xs">
+            <button
+              type="button"
+              onClick={() => setInputMode("birth_time")}
+              className={`px-3.5 py-2 rounded-lg font-semibold transition-colors cursor-pointer ${
+                inputMode === "birth_time"
+                  ? "bg-white text-amber-950 shadow-2xs"
+                  : "text-amber-900/80 hover:text-amber-950"
+              }`}
+            >
+              උපන් දිනය සහ වේලාව ඇත
+            </button>
+            <button
+              type="button"
+              onClick={() => setInputMode("manual_kendara")}
+              className={`px-3.5 py-2 rounded-lg font-semibold transition-colors cursor-pointer ${
+                inputMode === "manual_kendara"
+                  ? "bg-white text-red-950 shadow-2xs"
+                  : "text-amber-900/80 hover:text-amber-950"
+              }`}
+            >
+              හඳහනේ තොරතුරු වලින් (නැකැත් පාදය + දශා ශේෂය)
+            </button>
+          </div>
+
+          {inputMode === "birth_time" ? (
+            <BirthForm onSubmit={handleCalculate} loading={loading} />
+          ) : (
+            <ManualKendaraForm
+              onSubmit={handleManualCalculate}
+              loading={loading}
+              submitLabel="විංශෝත්තරී දශා සටහන සකසන්න"
+              showLagnaField={false}
+            />
+          )}
+        </div>
 
         {error && (
           <div className="rounded-xl bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-900">

@@ -13,6 +13,10 @@ import type {
   PersonalizedNakathResponse,
 } from "@/types/panchanga";
 import type { PorondamRequest, PorondamResponse } from "@/types/porondam";
+import type {
+  PredictionSummaryRequest,
+  PredictionSummaryResponse,
+} from "@/types/predictions";
 
 const API_BASE =
   process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") || "http://127.0.0.1:8000";
@@ -165,4 +169,68 @@ export async function fetchFullHoroscopeReport(
     );
   }
   return (await res.json()) as FullHoroscopeReportResponse;
+}
+
+export async function fetchPredictionSummary(
+  payload: PredictionSummaryRequest
+): Promise<PredictionSummaryResponse> {
+  const res = await fetch(`${API_BASE}/api/v1/predictions/summary`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(
+      err.detail || "සරල පලාපල සහ අපල විස්තරය ලබාගැනීමේදී දෝෂයක් ඇතිවිය."
+    );
+  }
+  return (await res.json()) as PredictionSummaryResponse;
+}
+
+export interface ManualKendaraInput {
+  name?: string;
+  year: number;
+  month: number;
+  day: number;
+  nakshatra_id: number;
+  nakshatra_pada: number;
+  balance_years: number;
+  balance_months: number;
+  balance_days: number;
+  lagna_rashi_id?: number;
+}
+
+export async function fetchManualDasha(
+  payload: ManualKendaraInput
+): Promise<DashaResponse> {
+  const res = await fetch(`${API_BASE}/api/dasha/manual`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(
+      err.detail || "දශා ශේෂය අනුව දශා ගණනය කිරීමේදී දෝෂයක් ඇතිවිය."
+    );
+  }
+  return (await res.json()) as DashaResponse;
+}
+
+export async function fetchManualPredictionSummary(
+  payload: ManualKendaraInput
+): Promise<PredictionSummaryResponse> {
+  const res = await fetch(`${API_BASE}/api/v1/predictions/summary-manual`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(
+      err.detail || "හඳහනේ තොරතුරු අනුව පලාපල ගණනය කිරීමේදී දෝෂයක් ඇතිවිය."
+    );
+  }
+  return (await res.json()) as PredictionSummaryResponse;
 }

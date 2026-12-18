@@ -328,8 +328,8 @@ export default function PorondamPage() {
               ))}
             </section>
 
-            {/* Kuja Dosha & Shani Mangala Dosha Cards */}
-            <section className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+            {/* Kuja Dosha, Shani Mangala & Rahu/Ketu Dosha Cards */}
+            <section className="grid grid-cols-1 lg:grid-cols-3 gap-5">
               {/* Kuja Dosha */}
               <div className="bg-white/95 border border-amber-200/90 rounded-2xl p-5 space-y-3 shadow-xs">
                 <div className="flex items-center justify-between border-b border-amber-100 pb-2.5">
@@ -400,6 +400,44 @@ export default function PorondamPage() {
                   <div className="p-2.5 rounded-xl bg-amber-50/50 border border-amber-100">
                     <strong>මනාලයා:</strong>{" "}
                     {result.shani_mangala.groom.summary_si}
+                  </div>
+                </div>
+              </div>
+
+              {/* Rahu / Ketu Dosha */}
+              <div className="bg-white/95 border border-amber-200/90 rounded-2xl p-5 space-y-3 shadow-xs">
+                <div className="flex items-center justify-between border-b border-amber-100 pb-2.5">
+                  <h3 className="text-base font-bold text-amber-950 flex items-center gap-2">
+                    {result.rahu_ketu_dosha.is_compatible ? (
+                      <ShieldCheck className="w-5 h-5 text-emerald-700" />
+                    ) : (
+                      <ShieldAlert className="w-5 h-5 text-red-700" />
+                    )}
+                    රාහු / කේතු දෝෂ පරීක්ෂාව
+                  </h3>
+                  <span
+                    className={`text-xs px-2.5 py-0.5 rounded-full font-semibold ${
+                      result.rahu_ketu_dosha.is_compatible
+                        ? "bg-emerald-100 text-emerald-900"
+                        : "bg-amber-100 text-amber-900"
+                    }`}
+                  >
+                    {result.rahu_ketu_dosha.is_compatible ? "සමතුලිතයි" : "අවධානය"}
+                  </span>
+                </div>
+
+                <p className="text-sm font-medium text-stone-800">
+                  {result.rahu_ketu_dosha.verdict_si}
+                </p>
+
+                <div className="space-y-2 text-xs text-stone-700">
+                  <div className="p-2.5 rounded-xl bg-amber-50/50 border border-amber-100">
+                    <strong>මනාලිය:</strong>{" "}
+                    {result.rahu_ketu_dosha.bride.summary_si}
+                  </div>
+                  <div className="p-2.5 rounded-xl bg-amber-50/50 border border-amber-100">
+                    <strong>මනාලයා:</strong>{" "}
+                    {result.rahu_ketu_dosha.groom.summary_si}
                   </div>
                 </div>
               </div>

@@ -61,6 +61,20 @@ export interface ShaniMangalaComparison {
   verdict_si: string;
 }
 
+export interface RahuKetuIndividual {
+  has_rahu_ketu_dosha: boolean;
+  rahu_house: number;
+  ketu_house: number;
+  summary_si: string;
+}
+
+export interface RahuKetuComparison {
+  bride: RahuKetuIndividual;
+  groom: RahuKetuIndividual;
+  is_compatible: boolean;
+  verdict_si: string;
+}
+
 export interface PartnerSummary {
   name: string;
   lagna_si: string;
@@ -87,4 +101,5 @@ export interface PorondamResponse {
   factors: PorondamFactor[];
   kuja_dosha: KujaDoshaComparison;
   shani_mangala: ShaniMangalaComparison;
+  rahu_ketu_dosha: RahuKetuComparison;
 }

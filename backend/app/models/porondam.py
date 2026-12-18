@@ -65,6 +65,20 @@ class ShaniMangalaComparison(BaseModel):
     verdict_si: str
 
 
+class RahuKetuIndividual(BaseModel):
+    has_rahu_ketu_dosha: bool
+    rahu_house: int
+    ketu_house: int
+    summary_si: str
+
+
+class RahuKetuComparison(BaseModel):
+    bride: RahuKetuIndividual
+    groom: RahuKetuIndividual
+    is_compatible: bool
+    verdict_si: str
+
+
 class PartnerSummary(BaseModel):
     name: str
     lagna_si: str
@@ -91,3 +105,4 @@ class PorondamResponse(BaseModel):
     factors: List[PorondamFactor]
     kuja_dosha: KujaDoshaComparison
     shani_mangala: ShaniMangalaComparison
+    rahu_ketu_dosha: RahuKetuComparison

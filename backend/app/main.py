@@ -7,14 +7,18 @@ from typing import List, Optional
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.core.dasha import calculate_vimshottari_dasha
+from app.core.dasha import calculate_dasha_from_balance, calculate_vimshottari_dasha
 from app.core.ephemeris import calculate_horoscope
 from app.core.panchanga import calculate_panchanga, calculate_personalized_nakath
 from app.core.porondam import calculate_porondam
+from app.core.predictions import (
+    generate_manual_prediction_summary,
+    generate_prediction_summary,
+)
 from app.core.timezone_sl import get_sri_lanka_utc_offset
 from app.data.sinhala_constants import NAKSHATRAS, RASHIS
 from app.data.sri_lanka_cities import SRI_LANKA_CITIES, search_cities
-from app.models.dasha import DashaRequest, DashaResponse
+from app.models.dasha import DashaRequest, DashaResponse, ManualDashaRequest
 from app.models.horoscope import HoroscopeRequest, HoroscopeResponse
 from app.models.panchanga import (
     PanchangaRequest,
@@ -23,6 +27,11 @@ from app.models.panchanga import (
     PersonalizedNakathResponse,
 )
 from app.models.porondam import PorondamRequest, PorondamResponse
+from app.models.predictions import (
+    ManualPredictionSummaryRequest,
+    PredictionSummaryRequest,
+    PredictionSummaryResponse,
+)
 from app.models.panchanga import PanchangaRequest as _PanchangaReq
 from app.models.dasha import DashaRequest as _DashaReq
 
@@ -124,6 +133,17 @@ def generate_dasha(request: DashaRequest):
         raise HTTPException(status_code=500, detail=f"Dasha calculation error: {exc}")
 
 
+@app.post("/api/dasha/manual", response_model=DashaResponse)
+def generate_manual_dasha(request: ManualDashaRequest):
+    """Calculate 120-year Vimshottari Dasha from Birth Date + Nakshatra/Pada + Dasha Balance."""
+    try:
+        return calculate_dasha_from_balance(request)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Manual Dasha error: {exc}")
+
+
 @app.post("/api/porondam", response_model=PorondamResponse)
 def generate_porondam(request: PorondamRequest):
     try:
@@ -132,6 +152,34 @@ def generate_porondam(request: PorondamRequest):
         raise HTTPException(status_code=400, detail=str(exc))
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"Porondam calculation error: {exc}")
+
+
+@app.post("/api/v1/predictions/summary", response_model=PredictionSummaryResponse)
+def get_simple_sinhala_predictions_summary(request: PredictionSummaryRequest):
+    """
+    Standalone Simple Sinhala Life Predictions, Apala & Remedies Summary
+    (සරල පලාපල, අපල සහ ශාන්තිකර්ම විස්තරය) for everyday non-technical users.
+    """
+    try:
+        return generate_prediction_summary(request)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Prediction summary error: {exc}")
+
+
+@app.post("/api/v1/predictions/summary-manual", response_model=PredictionSummaryResponse)
+def get_manual_sinhala_predictions_summary(request: ManualPredictionSummaryRequest):
+    """
+    Simple Sinhala Life Predictions, Apala & Remedies Summary directly from
+    Birth Date + Janma Nakshatra/Pada + Dasha Balance (no exact birth time required).
+    """
+    try:
+        return generate_manual_prediction_summary(request)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Manual prediction error: {exc}")
 
 
 @app.post("/api/report/horoscope")

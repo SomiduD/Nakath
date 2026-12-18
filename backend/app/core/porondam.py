@@ -40,6 +40,8 @@ from app.models.porondam import (
     PorondamFactor,
     PorondamRequest,
     PorondamResponse,
+    RahuKetuComparison,
+    RahuKetuIndividual,
     ShaniMangalaComparison,
     ShaniMangalaIndividual,
 )
@@ -138,6 +140,24 @@ def _evaluate_shani_mangala(horo: HoroscopeResponse) -> ShaniMangalaIndividual:
         saturn_house=saturn.house,
         mars_house=mars.house,
         relationship_si=rel_si,
+        summary_si=summary,
+    )
+
+
+def _evaluate_rahu_ketu_dosha(horo: HoroscopeResponse) -> RahuKetuIndividual:
+    planets = {p.key: p for p in horo.planets}
+    rahu = planets["rahu"]
+    ketu = planets["ketu"]
+    has_rk = rahu.house in (1, 2, 7, 8) or ketu.house in (1, 2, 7, 8)
+    summary = (
+        f"රාහු {rahu.house} වැන්නේ සහ කේතු {ketu.house} වැන්නේ සිටින බැවින් රාහු/කේතු විවාහ දෝෂ බලපෑමක් පවතී."
+        if has_rk
+        else f"රාහු {rahu.house} වැන්නේ සහ කේතු {ketu.house} වැන්නේ සිටින බැවින් ප්‍රබල රාහු/කේතු දෝෂයක් නොමැත."
+    )
+    return RahuKetuIndividual(
+        has_rahu_ketu_dosha=has_rk,
+        rahu_house=rahu.house,
+        ketu_house=ketu.house,
         summary_si=summary,
     )
 
@@ -431,6 +451,19 @@ def calculate_porondam(req: PorondamRequest) -> PorondamResponse:
         sm_ok = False
         sm_verdict = "එක් කේන්දරයක පමණක් ශනි මංගල යෝගය පවතී — මධ්‍යස්ථව සැලකිලිමත් වන්න."
 
+    b_rk = _evaluate_rahu_ketu_dosha(b_horo)
+    g_rk = _evaluate_rahu_ketu_dosha(g_horo)
+    if b_rk.has_rahu_ketu_dosha == g_rk.has_rahu_ketu_dosha:
+        rk_ok = True
+        rk_verdict = (
+            "දෙදෙනාටම රාහු/කේතු දෝෂය සමානව පවතින බැවින් අන්‍යෝන්‍ය වශයෙන් සමනය වේ — සුභයි."
+            if b_rk.has_rahu_ketu_dosha
+            else "දෙදෙනාටම ප්‍රබල රාහු/කේතු විවාහ දෝෂයක් නොමැත — සුභයි."
+        )
+    else:
+        rk_ok = False
+        rk_verdict = "එක් අයෙකුගේ කේන්දරයේ රාහු/කේතු (1/2/7/8) පිහිටීම පවතී — සැලකිලිමත් වන්න."
+
     # Totals & Overall Verdict
     total_score = round(sum(f.score for f in factors), 1)
     max_score = 20.0
@@ -498,5 +531,11 @@ def calculate_porondam(req: PorondamRequest) -> PorondamResponse:
             groom=g_sm,
             is_compatible=sm_ok,
             verdict_si=sm_verdict,
+        ),
+        rahu_ketu_dosha=RahuKetuComparison(
+            bride=b_rk,
+            groom=g_rk,
+            is_compatible=rk_ok,
+            verdict_si=rk_verdict,
         ),
     )

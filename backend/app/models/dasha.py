@@ -19,6 +19,20 @@ class DashaRequest(BaseModel):
     )
 
 
+class ManualDashaRequest(BaseModel):
+    """Input mode for users who only have Birth Date + Janma Nakshatra/Pada + Dasha Balance from an existing Kendara."""
+    name: Optional[str] = None
+    year: int = Field(..., ge=1900, le=2100)
+    month: int = Field(..., ge=1, le=12)
+    day: int = Field(..., ge=1, le=31)
+    nakshatra_id: int = Field(..., ge=1, le=27)
+    nakshatra_pada: int = Field(..., ge=1, le=4)
+    balance_years: int = Field(..., ge=0, le=20)
+    balance_months: int = Field(default=0, ge=0, le=11)
+    balance_days: int = Field(default=0, ge=0, le=30)
+    reference_date: Optional[str] = Field(default=None)
+
+
 class DashaBalance(BaseModel):
     lord_key: str
     lord_en: str
