@@ -128,3 +128,47 @@ def test_api_endpoints():
     # April 14 is Sinhala New Year — Sun enters Mesha (1) or is at end of Meena (12)
     sun = next(p for p in data["planets"] if p["key"] == "sun")
     assert sun["rashi_id"] in (12, 1)
+
+
+def test_hospitals_and_custom_coordinates():
+    h = client.get("/api/hospitals?q=castle")
+    assert h.status_code == 200
+    hdata = h.json()
+    assert hdata["count"] >= 1
+    assert hdata["hospitals"][0]["id"] == "hosp-castle-street"
+
+    # Calculate horoscope directly using hospital ID
+    r_hosp = client.post(
+        "/api/horoscope",
+        json={
+            "name": "පරීක්ෂණ",
+            "year": 2000,
+            "month": 5,
+            "day": 15,
+            "hour": 9,
+            "minute": 30,
+            "city_id": "hosp-castle-street",
+        },
+    )
+    assert r_hosp.status_code == 200
+    assert "කාසල්" in r_hosp.json()["location"]["name_si"]
+
+    # Calculate horoscope using exact custom coordinates
+    r_coord = client.post(
+        "/api/horoscope",
+        json={
+            "name": "ඛණ්ඩාංක",
+            "year": 2000,
+            "month": 5,
+            "day": 15,
+            "hour": 9,
+            "minute": 30,
+            "city_id": None,
+            "latitude": 6.9114,
+            "longitude": 79.8828,
+            "location_name": "කාසල් රෝහල (GPS)",
+        },
+    )
+    assert r_coord.status_code == 200
+    assert r_coord.json()["location"]["name_si"] == "කාසල් රෝහල (GPS)"
+    assert abs(r_coord.json()["location"]["latitude"] - 6.9114) < 1e-4

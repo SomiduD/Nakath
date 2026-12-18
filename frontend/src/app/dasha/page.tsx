@@ -78,6 +78,8 @@ export default function DashaPage() {
         minute: req.minute,
         second: req.second,
         city_id: req.city_id,
+        latitude: req.latitude,
+        longitude: req.longitude,
       });
       setDasha(data);
 

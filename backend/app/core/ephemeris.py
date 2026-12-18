@@ -18,6 +18,7 @@ from app.data.sinhala_constants import (
     RASHIS,
 )
 from app.data.sri_lanka_cities import get_city_by_id
+from app.data.sri_lanka_hospitals import get_hospital_by_id
 from app.models.horoscope import (
     DMS,
     HoroscopeRequest,
@@ -109,16 +110,42 @@ def calculate_horoscope(req: HoroscopeRequest) -> HoroscopeResponse:
     """
     Compute complete Sri Lankan Vedic Horoscope (Lagna & Navamsa charts + Graha Sphuta).
     """
-    # 1. Resolve location
+    # 1. Resolve location (Hospital, City, or Exact Custom Coordinates)
     city = get_city_by_id(req.city_id) if req.city_id else None
+    hospital = get_hospital_by_id(req.city_id) if (req.city_id and city is None) else None
+
     if req.latitude is not None and req.longitude is not None:
         lat = req.latitude
         lon = req.longitude
+        custom_label = (req.location_name or "").strip()
+        if hospital is not None:
+            name_en = custom_label or hospital["name_en"]
+            name_si = custom_label or hospital["name_si"]
+            district_si = hospital["district_si"]
+        elif city is not None:
+            name_en = custom_label or city["name_en"]
+            name_si = custom_label or city["name_si"]
+            district_si = city["district_si"]
+        else:
+            name_en = custom_label or f"Custom ({lat:.4f}°N, {lon:.4f}°E)"
+            name_si = custom_label or f"ඛණ්ඩාංක ({lat:.4f}°N, {lon:.4f}°E)"
+            district_si = None
         loc_meta = LocationMeta(
-            city_id=city["id"] if city else None,
-            name_en=city["name_en"] if city else f"Custom ({lat:.4f}, {lon:.4f})",
-            name_si=city["name_si"] if city else f"විශේෂිත ස්ථානය ({lat:.4f}, {lon:.4f})",
-            district_si=city["district_si"] if city else None,
+            city_id=req.city_id if (city or hospital) else None,
+            name_en=name_en,
+            name_si=name_si,
+            district_si=district_si,
+            latitude=lat,
+            longitude=lon,
+        )
+    elif hospital is not None:
+        lat = hospital["latitude"]
+        lon = hospital["longitude"]
+        loc_meta = LocationMeta(
+            city_id=hospital["id"],
+            name_en=hospital["name_en"],
+            name_si=hospital["name_si"],
+            district_si=hospital["district_si"],
             latitude=lat,
             longitude=lon,
         )
@@ -134,7 +161,7 @@ def calculate_horoscope(req: HoroscopeRequest) -> HoroscopeResponse:
             longitude=lon,
         )
     else:
-        raise ValueError(f"Unknown Sri Lankan city_id: {req.city_id}")
+        raise ValueError(f"Unknown Sri Lankan city/hospital ID: {req.city_id}")
 
     # 2. Resolve historical Sri Lankan timezone (1940-2006+ exact offsets)
     local_dt = datetime(req.year, req.month, req.day, req.hour, req.minute, req.second)

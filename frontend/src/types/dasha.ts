@@ -7,6 +7,8 @@ export interface DashaRequest {
   minute: number;
   second?: number;
   city_id?: string;
+  latitude?: number;
+  longitude?: number;
   reference_date?: string;
 }
 

@@ -2,6 +2,7 @@ import type {
   HoroscopeRequest,
   HoroscopeResponse,
   SriLankaCity,
+  SriLankaHospital,
   TimezoneMeta,
 } from "@/types/astrology";
 import type { DashaRequest, DashaResponse } from "@/types/dasha";
@@ -31,6 +32,20 @@ export async function fetchCities(query?: string): Promise<SriLankaCity[]> {
   }
   const data = await res.json();
   return data.cities as SriLankaCity[];
+}
+
+export async function fetchHospitals(
+  query?: string
+): Promise<SriLankaHospital[]> {
+  const url = query
+    ? `${API_BASE}/api/hospitals?q=${encodeURIComponent(query)}`
+    : `${API_BASE}/api/hospitals`;
+  const res = await fetch(url);
+  if (!res.ok) {
+    throw new Error("රෝහල් ලැයිස්තුව ලබාගැනීමේදී දෝෂයක් ඇතිවිය.");
+  }
+  const data = await res.json();
+  return data.hospitals as SriLankaHospital[];
 }
 
 export async function fetchHistoricalTimezone(params: {

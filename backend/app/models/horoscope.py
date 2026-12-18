@@ -10,9 +10,13 @@ class HoroscopeRequest(BaseModel):
     hour: int = Field(..., ge=0, le=23)
     minute: int = Field(..., ge=0, le=59)
     second: int = Field(default=0, ge=0, le=59)
-    city_id: Optional[str] = Field(default="colombo", description="Sri Lankan city ID")
+    city_id: Optional[str] = Field(default="colombo", description="Sri Lankan city or hospital ID")
     latitude: Optional[float] = Field(default=None, ge=-90.0, le=90.0)
     longitude: Optional[float] = Field(default=None, ge=-180.0, le=180.0)
+    location_name: Optional[str] = Field(
+        default=None,
+        description="Optional custom place/hospital display name when using exact coordinates",
+    )
     node_type: Literal["true", "mean"] = Field(
         default="true",
         description="Rahu/Ketu node calculation: 'true' (True Node, Sri Lankan standard) or 'mean'",

@@ -1,11 +1,23 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { Calendar, Clock, MapPin, Sparkles } from "lucide-react";
-import { fetchCities, fetchHistoricalTimezone } from "@/lib/api";
+import {
+  Building2,
+  Calendar,
+  Clock,
+  Crosshair,
+  MapPin,
+  Sparkles,
+} from "lucide-react";
+import {
+  fetchCities,
+  fetchHistoricalTimezone,
+  fetchHospitals,
+} from "@/lib/api";
 import type {
   HoroscopeRequest,
   SriLankaCity,
+  SriLankaHospital,
   TimezoneMeta,
 } from "@/types/astrology";
 
@@ -14,21 +26,34 @@ interface BirthFormProps {
   loading: boolean;
 }
 
+type PlaceMode = "hospital" | "city" | "coordinates";
+
 export default function BirthForm({ onSubmit, loading }: BirthFormProps) {
   const [name, setName] = useState("නිමල් පෙරේරා");
   const [dateStr, setDateStr] = useState("1996-07-15");
   const [timeStr, setTimeStr] = useState("08:30");
-  const [cityId, setCityId] = useState("colombo");
   const [nodeType, setNodeType] = useState<"true" | "mean">("true");
+
+  // 3-mode Birth Place state
+  const [placeMode, setPlaceMode] = useState<PlaceMode>("hospital");
   const [cities, setCities] = useState<SriLankaCity[]>([]);
-  const [cityQuery, setCityQuery] = useState("");
+  const [hospitals, setHospitals] = useState<SriLankaHospital[]>([]);
+  const [cityId, setCityId] = useState("colombo");
+  const [hospitalId, setHospitalId] = useState("hosp-castle-street");
+  const [hospitalSearch, setHospitalSearch] = useState("");
+
+  // Custom exact coordinates state
+  const [customLat, setCustomLat] = useState("6.9114");
+  const [customLon, setCustomLon] = useState("79.8828");
+  const [customPlaceName, setCustomPlaceName] = useState("");
+  const [mapsPaste, setMapsPaste] = useState("");
+
   const [tzPreview, setTzPreview] = useState<TimezoneMeta | null>(null);
 
   useEffect(() => {
     fetchCities()
       .then(setCities)
       .catch(() => {
-        // Fallback minimal list if backend hasn't started yet
         setCities([
           {
             id: "colombo",
@@ -43,6 +68,10 @@ export default function BirthForm({ onSubmit, loading }: BirthFormProps) {
           },
         ]);
       });
+
+    fetchHospitals()
+      .then(setHospitals)
+      .catch(() => {});
   }, []);
 
   // Automatically preview exact historical Sri Lankan timezone (1940-2006+)
@@ -60,30 +89,79 @@ export default function BirthForm({ onSubmit, loading }: BirthFormProps) {
     return () => clearTimeout(timer);
   }, [dateStr, timeStr]);
 
-  const filteredCities = cityQuery.trim()
-    ? cities.filter(
-        (c) =>
-          c.name_en.toLowerCase().includes(cityQuery.toLowerCase()) ||
-          c.name_si.includes(cityQuery) ||
-          c.district_si.includes(cityQuery)
+  const filteredHospitals = hospitalSearch.trim()
+    ? hospitals.filter(
+        (h) =>
+          h.name_en.toLowerCase().includes(hospitalSearch.toLowerCase()) ||
+          h.name_si.includes(hospitalSearch) ||
+          h.city_en.toLowerCase().includes(hospitalSearch.toLowerCase()) ||
+          h.district_si.includes(hospitalSearch)
       )
-    : cities;
+    : hospitals;
+
+  const selectedHospital = hospitals.find((h) => h.id === hospitalId);
+  const selectedCity = cities.find((c) => c.id === cityId);
+
+  const handleMapsPasteChange = (val: string) => {
+    setMapsPaste(val);
+    // Match Google Maps "lat, lon" format e.g. "6.9114, 79.8828"
+    const match = val.match(/(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)/);
+    if (match) {
+      setCustomLat(match[1]);
+      setCustomLon(match[2]);
+    }
+  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const [year, month, day] = dateStr.split("-").map(Number);
     const [hour, minute] = timeStr.split(":").map(Number);
-    onSubmit({
-      name: name.trim() || undefined,
-      year,
-      month,
-      day,
-      hour,
-      minute,
-      second: 0,
-      city_id: cityId,
-      node_type: nodeType,
-    });
+
+    if (placeMode === "hospital" && selectedHospital) {
+      onSubmit({
+        name: name.trim() || undefined,
+        year,
+        month,
+        day,
+        hour,
+        minute,
+        second: 0,
+        city_id: selectedHospital.id,
+        latitude: selectedHospital.latitude,
+        longitude: selectedHospital.longitude,
+        location_name: selectedHospital.name_si,
+        node_type: nodeType,
+      });
+    } else if (placeMode === "coordinates") {
+      const latNum = parseFloat(customLat);
+      const lonNum = parseFloat(customLon);
+      onSubmit({
+        name: name.trim() || undefined,
+        year,
+        month,
+        day,
+        hour,
+        minute,
+        second: 0,
+        city_id: undefined,
+        latitude: Number.isFinite(latNum) ? latNum : 6.9271,
+        longitude: Number.isFinite(lonNum) ? lonNum : 79.8612,
+        location_name: customPlaceName.trim() || undefined,
+        node_type: nodeType,
+      });
+    } else {
+      onSubmit({
+        name: name.trim() || undefined,
+        year,
+        month,
+        day,
+        hour,
+        minute,
+        second: 0,
+        city_id: cityId,
+        node_type: nodeType,
+      });
+    }
   };
 
   return (
@@ -97,12 +175,12 @@ export default function BirthForm({ onSubmit, loading }: BirthFormProps) {
           උපන් තොරතුරු ඇතුළත් කරන්න
         </h2>
         <p className="text-xs text-amber-800/75 mt-0.5">
-          1940–2006 ශ්‍රී ලංකා ඓතිහාසික වේලා වෙනස්කම් ස්වයංක්‍රීයව ගණනය වේ
+          1940–2006 ශ්‍රී ලංකා ඓතිහාසික වේලා වෙනස්කම් සහ රෝහල් / GPS ඛණ්ඩාංක නිවැරදිව ගණනය වේ
         </p>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-        {/* Name */}
+      {/* Row 1: Name, Date, Time */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div>
           <label className="block text-xs font-semibold text-amber-950 mb-1.5">
             නම (විකල්ප)
@@ -116,7 +194,6 @@ export default function BirthForm({ onSubmit, loading }: BirthFormProps) {
           />
         </div>
 
-        {/* Date */}
         <div>
           <label className="block text-xs font-semibold text-amber-950 mb-1.5 flex items-center gap-1">
             <Calendar className="w-3.5 h-3.5 text-amber-700" />
@@ -133,7 +210,6 @@ export default function BirthForm({ onSubmit, loading }: BirthFormProps) {
           />
         </div>
 
-        {/* Time */}
         <div>
           <label className="block text-xs font-semibold text-amber-950 mb-1.5 flex items-center gap-1">
             <Clock className="w-3.5 h-3.5 text-amber-700" />
@@ -147,25 +223,184 @@ export default function BirthForm({ onSubmit, loading }: BirthFormProps) {
             className="w-full rounded-xl border border-amber-200 bg-amber-50/30 px-3.5 py-2.5 text-sm text-stone-900 focus:outline-none focus:ring-2 focus:ring-amber-500/40 focus:border-amber-500"
           />
         </div>
+      </div>
 
-        {/* City */}
-        <div>
-          <label className="block text-xs font-semibold text-amber-950 mb-1.5 flex items-center gap-1">
-            <MapPin className="w-3.5 h-3.5 text-amber-700" />
-            උපන් නගරය (ශ්‍රී ලංකාව)
-          </label>
-          <select
-            value={cityId}
-            onChange={(e) => setCityId(e.target.value)}
-            className="w-full rounded-xl border border-amber-200 bg-amber-50/30 px-3.5 py-2.5 text-sm text-stone-900 focus:outline-none focus:ring-2 focus:ring-amber-500/40 focus:border-amber-500"
-          >
-            {filteredCities.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name_si} ({c.name_en}) — {c.district_si}
-              </option>
-            ))}
-          </select>
+      {/* Row 2: Precision Birth Place Selector (Hospital / City / Exact Coordinates) */}
+      <div className="rounded-xl bg-amber-50/40 border border-amber-200/80 p-4 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="text-xs font-bold text-amber-950 flex items-center gap-1.5">
+            <MapPin className="w-4 h-4 text-red-800" />
+            උපන් ස්ථානය (ඉහළ නිරවද්‍යතාව සඳහා රෝහල හෝ GPS ඛණ්ඩාංක තෝරන්න)
+          </span>
+
+          <div className="inline-flex rounded-lg bg-white p-0.5 border border-amber-200 text-xs">
+            <button
+              type="button"
+              onClick={() => setPlaceMode("hospital")}
+              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md font-semibold cursor-pointer transition-colors ${
+                placeMode === "hospital"
+                  ? "bg-red-900 text-white"
+                  : "text-amber-950 hover:bg-amber-50"
+              }`}
+            >
+              <Building2 className="w-3.5 h-3.5" />
+              රෝහල
+            </button>
+            <button
+              type="button"
+              onClick={() => setPlaceMode("city")}
+              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md font-semibold cursor-pointer transition-colors ${
+                placeMode === "city"
+                  ? "bg-red-900 text-white"
+                  : "text-amber-950 hover:bg-amber-50"
+              }`}
+            >
+              <MapPin className="w-3.5 h-3.5" />
+              නගරය
+            </button>
+            <button
+              type="button"
+              onClick={() => setPlaceMode("coordinates")}
+              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md font-semibold cursor-pointer transition-colors ${
+                placeMode === "coordinates"
+                  ? "bg-red-900 text-white"
+                  : "text-amber-950 hover:bg-amber-50"
+              }`}
+            >
+              <Crosshair className="w-3.5 h-3.5" />
+              ඛණ්ඩාංක (GPS)
+            </button>
+          </div>
         </div>
+
+        {/* Mode A: Sri Lankan Hospitals */}
+        {placeMode === "hospital" && (
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 items-end">
+            <div>
+              <label className="block text-[11px] font-semibold text-stone-600 mb-1">
+                රෝහල සොයන්න (සිංහල / English)
+              </label>
+              <input
+                type="text"
+                value={hospitalSearch}
+                onChange={(e) => setHospitalSearch(e.target.value)}
+                placeholder="උදා: Castle, කාසල්, Kandy, Karapitiya..."
+                className="w-full rounded-xl border border-amber-200 bg-white px-3 py-2 text-sm text-stone-900"
+              />
+            </div>
+
+            <div className="md:col-span-2">
+              <label className="block text-[11px] font-semibold text-stone-600 mb-1">
+                ශ්‍රී ලංකා රෝහල තෝරන්න ({filteredHospitals.length})
+              </label>
+              <select
+                value={hospitalId}
+                onChange={(e) => setHospitalId(e.target.value)}
+                className="w-full rounded-xl border border-amber-200 bg-white px-3 py-2 text-sm text-stone-900"
+              >
+                {filteredHospitals.map((h) => (
+                  <option key={h.id} value={h.id}>
+                    {h.name_si} — {h.name_en} ({h.latitude.toFixed(4)}°N,{" "}
+                    {h.longitude.toFixed(4)}°E)
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {selectedHospital && (
+              <div className="md:col-span-3 text-[11px] text-amber-900 font-mono">
+                තෝරාගත් රෝහලේ GPS ඛණ්ඩාංක: {selectedHospital.latitude.toFixed(4)}°N,{" "}
+                {selectedHospital.longitude.toFixed(4)}°E ({selectedHospital.district_si} දිස්ත්‍රික්කය)
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Mode B: Sri Lankan Cities */}
+        {placeMode === "city" && (
+          <div className="space-y-1.5">
+            <select
+              value={cityId}
+              onChange={(e) => setCityId(e.target.value)}
+              className="w-full rounded-xl border border-amber-200 bg-white px-3.5 py-2.5 text-sm text-stone-900"
+            >
+              {cities.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name_si} ({c.name_en}) — {c.district_si}
+                </option>
+              ))}
+            </select>
+            {selectedCity && (
+              <div className="text-[11px] text-amber-900 font-mono">
+                නගර ඛණ්ඩාංක: {selectedCity.latitude.toFixed(4)}°N,{" "}
+                {selectedCity.longitude.toFixed(4)}°E
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Mode C: Exact Coordinates + Google Maps Paste */}
+        {placeMode === "coordinates" && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <div>
+              <label className="block text-[11px] font-semibold text-stone-600 mb-1">
+                Google Maps Paste (විකල්ප)
+              </label>
+              <input
+                type="text"
+                value={mapsPaste}
+                onChange={(e) => handleMapsPasteChange(e.target.value)}
+                placeholder="6.9114, 79.8828"
+                className="w-full rounded-xl border border-amber-200 bg-white px-3 py-2 text-sm font-mono text-stone-900"
+              />
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-semibold text-stone-600 mb-1">
+                අක්ෂාංශ (Latitude °N)
+              </label>
+              <input
+                type="number"
+                step="0.0001"
+                min="-90"
+                max="90"
+                required
+                value={customLat}
+                onChange={(e) => setCustomLat(e.target.value)}
+                className="w-full rounded-xl border border-amber-200 bg-white px-3 py-2 text-sm font-mono text-stone-900"
+              />
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-semibold text-stone-600 mb-1">
+                දේශාංශ (Longitude °E)
+              </label>
+              <input
+                type="number"
+                step="0.0001"
+                min="-180"
+                max="180"
+                required
+                value={customLon}
+                onChange={(e) => setCustomLon(e.target.value)}
+                className="w-full rounded-xl border border-amber-200 bg-white px-3 py-2 text-sm font-mono text-stone-900"
+              />
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-semibold text-stone-600 mb-1">
+                ස්ථානයේ නම (විකල්ප)
+              </label>
+              <input
+                type="text"
+                value={customPlaceName}
+                onChange={(e) => setCustomPlaceName(e.target.value)}
+                placeholder="උදා: රෝහල / ගම"
+                className="w-full rounded-xl border border-amber-200 bg-white px-3 py-2 text-sm text-stone-900"
+              />
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Historical Timezone Live Banner + Node Type + Submit */}
@@ -185,7 +420,7 @@ export default function BirthForm({ onSubmit, loading }: BirthFormProps) {
             <button
               type="button"
               onClick={() => setNodeType("true")}
-              className={`px-2.5 py-1 rounded-lg border transition-colors ${
+              className={`px-2.5 py-1 rounded-lg border transition-colors cursor-pointer ${
                 nodeType === "true"
                   ? "bg-amber-900 text-white border-amber-900"
                   : "bg-white text-stone-700 border-amber-200 hover:bg-amber-50"
@@ -196,7 +431,7 @@ export default function BirthForm({ onSubmit, loading }: BirthFormProps) {
             <button
               type="button"
               onClick={() => setNodeType("mean")}
-              className={`px-2.5 py-1 rounded-lg border transition-colors ${
+              className={`px-2.5 py-1 rounded-lg border transition-colors cursor-pointer ${
                 nodeType === "mean"
                   ? "bg-amber-900 text-white border-amber-900"
                   : "bg-white text-stone-700 border-amber-200 hover:bg-amber-50"

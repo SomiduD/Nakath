@@ -18,6 +18,7 @@ from app.core.predictions import (
 from app.core.timezone_sl import get_sri_lanka_utc_offset
 from app.data.sinhala_constants import NAKSHATRAS, RASHIS
 from app.data.sri_lanka_cities import SRI_LANKA_CITIES, search_cities
+from app.data.sri_lanka_hospitals import SRI_LANKA_HOSPITALS, search_hospitals
 from app.models.dasha import DashaRequest, DashaResponse, ManualDashaRequest
 from app.models.horoscope import HoroscopeRequest, HoroscopeResponse
 from app.models.panchanga import (
@@ -62,6 +63,12 @@ def health_check():
 def list_cities(q: Optional[str] = Query(default=None, description="Search Sri Lankan cities in English or Sinhala")):
     results = search_cities(q) if q else SRI_LANKA_CITIES
     return {"count": len(results), "cities": results}
+
+
+@app.get("/api/hospitals")
+def list_hospitals(q: Optional[str] = Query(default=None, description="Search Sri Lankan maternity & teaching hospitals")):
+    results = search_hospitals(q) if q else SRI_LANKA_HOSPITALS
+    return {"count": len(results), "hospitals": results}
 
 
 @app.get("/api/timezone")

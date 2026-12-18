@@ -10,6 +10,19 @@ export interface SriLankaCity {
   elevation_m: number;
 }
 
+export interface SriLankaHospital {
+  id: string;
+  name_en: string;
+  name_si: string;
+  city_en: string;
+  city_si: string;
+  district_si: string;
+  category: "maternity" | "teaching" | "general" | "private";
+  latitude: number;
+  longitude: number;
+  elevation_m: number;
+}
+
 export interface DMS {
   degrees: number;
   minutes: number;
@@ -106,6 +119,7 @@ export interface HoroscopeRequest {
   city_id?: string;
   latitude?: number;
   longitude?: number;
+  location_name?: string;
   node_type?: "true" | "mean";
 }
 

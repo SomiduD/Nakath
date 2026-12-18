@@ -31,6 +31,7 @@ from app.data.panchanga_constants import (
 )
 from app.data.sinhala_constants import NAKSHATRAS, PLANETS, RASHIS
 from app.data.sri_lanka_cities import get_city_by_id
+from app.data.sri_lanka_hospitals import get_hospital_by_id
 from app.models.horoscope import HoroscopeRequest
 from app.models.panchanga import (
     ChandrabalaResult,
@@ -150,15 +151,19 @@ def _windows_overlap(a_start: float, a_end: float, b_start: float, b_end: float)
 def calculate_panchanga(req: PanchangaRequest) -> PanchangaResponse:
     """Compute complete Sri Lankan Daily Panchanga, Rahu Kalaya, Maru & 24 Horas."""
     city = get_city_by_id(req.city_id) if req.city_id else None
+    hospital = get_hospital_by_id(req.city_id) if (req.city_id and city is None) else None
     if req.latitude is not None and req.longitude is not None:
         lat, lon, elev = req.latitude, req.longitude, 10.0
-        loc_en = city["name_en"] if city else f"Custom ({lat:.4f}, {lon:.4f})"
-        loc_si = city["name_si"] if city else f"විශේෂිත ස්ථානය ({lat:.4f}, {lon:.4f})"
+        loc_en = (hospital["name_en"] if hospital else (city["name_en"] if city else f"Custom ({lat:.4f}, {lon:.4f})"))
+        loc_si = (hospital["name_si"] if hospital else (city["name_si"] if city else f"ඛණ්ඩාංක ({lat:.4f}, {lon:.4f})"))
+    elif hospital is not None:
+        lat, lon, elev = hospital["latitude"], hospital["longitude"], float(hospital["elevation_m"])
+        loc_en, loc_si = hospital["name_en"], hospital["name_si"]
     elif city is not None:
         lat, lon, elev = city["latitude"], city["longitude"], float(city["elevation_m"])
         loc_en, loc_si = city["name_en"], city["name_si"]
     else:
-        raise ValueError(f"Unknown Sri Lankan city_id: {req.city_id}")
+        raise ValueError(f"Unknown Sri Lankan city/hospital ID: {req.city_id}")
 
     # Resolve historical Sri Lankan timezone for this date
     noon_local = datetime(req.year, req.month, req.day, 12, 0, 0)
